@@ -95,11 +95,12 @@ require_once __DIR__ . '/../../layout/header.php';
 </div>
 
 <?php
-$extraScripts = <<<'HTML'
+$employeeIdJson = json_encode($employeeId);
+$extraScripts = <<<HTML
   <script>
     (function () {
       const baseUrl = (window.HRIS && window.HRIS.baseUrl) ? window.HRIS.baseUrl : '';
-      const employeeId = <?php echo json_encode($employeeId); ?>;
+      const employeeId = {$employeeIdJson};
       const errBox = document.getElementById('detail-error');
       const loading = document.getElementById('detail-loading');
       const content = document.getElementById('detail-content');
