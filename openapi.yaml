@@ -1,0 +1,29 @@
+openapi: 3.0.0
+info:
+  title: API Klinik
+  version: 1.0.0
+paths:
+  /api/pasien.php:
+    get:
+      summary: Ambil semua pasien
+      responses:
+        '200':
+          description: Berhasil
+    post:
+      summary: Tambah pasien
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nama:
+                  type: string
+                  example: Budi
+                umur:
+                  type: integer
+                  example: 30
+      responses:
+        '201':
+          description: Pasien ditambah
