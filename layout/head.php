@@ -1,5 +1,12 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../config/auth.php';
+
+// Proteksi halaman: butuh token yang masih aktif (cookie dari login API)
+$authResult = require_page_auth();
+$authUser = $authResult['user'];
+$authError = null;
+define('HRIS_PAGE_ALLOWED', true);
 
 $activeSlug = $activeSlug ?? 'dashboard';
 $pageTitle  = $pageTitle ?? 'Dashboard';

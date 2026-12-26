@@ -1,5 +1,9 @@
 <?php
 // layout/banner.php - banner halaman mengikuti pola modul Data Karyawan
+if (!defined('HRIS_PAGE_ALLOWED')) {
+    header('Location: /sisdm/index.php?auth=required');
+    exit;
+}
 $bannerSection = $bannerSection ?? 'Menu Utama';
 $bannerTitle   = $bannerTitle ?? ($pageTitle ?? 'HRIS');
 $bannerDesc    = $bannerDesc ?? ($description ?? 'Halaman ini sedang dalam tahap pengembangan.');

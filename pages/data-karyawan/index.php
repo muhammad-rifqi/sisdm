@@ -1,4 +1,8 @@
-﻿<?php
+<?php
+// Akses langsung tanpa login tidak diizinkan
+require_once __DIR__ . '/../../config/auth.php';
+require_page_auth();
+
 $activeSlug = 'data-karyawan';
 $pageTitle  = 'Data Karyawan';
 $breadcrumbs = ['Home', 'Menu Utama', 'Data Karyawan'];
@@ -64,10 +68,10 @@ $bannerButtons = [
         'label'   => 'Tambah Karyawan',
         'icon'    => 'user-plus',
         'primary' => true,
-        'onclick' => "window.showToast && showToast('Fitur tambah karyawan akan segera tersedia.', 'info')",
+        'href'    => $baseUrl . '/pages/data-karyawan/tambah.php',
     ],
 ];
-$bannerBadge = 'Sumber data: jsonplaceholder.typicode.com';
+$bannerBadge = 'Berbasis API /api/karyawan.php';
 require __DIR__ . '/../../layout/banner.php';
 ?>
 
@@ -79,7 +83,7 @@ require __DIR__ . '/../../layout/banner.php';
           <i data-lucide="table-2" class="w-5 h-5 text-blue-600"></i>
           Daftar Karyawan
         </h3>
-        <p class="text-xs text-slate-500 mt-0.5">Data dummy ditampilkan dengan DataTables (server-side processing) dan fitur export.</p>
+        <p class="text-xs text-slate-500 mt-0.5">Data karyawan dari database ditampilkan dengan DataTables (server-side processing) dan fitur export.</p>
       </div>
       <div class="flex items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
@@ -94,12 +98,17 @@ require __DIR__ . '/../../layout/banner.php';
         <thead>
           <tr>
             <th>ID</th>
+            <th>NIP</th>
             <th>Nama</th>
             <th>Email</th>
             <th>Telepon</th>
             <th>Perusahaan</th>
+            <th>Departemen</th>
+            <th>Jabatan</th>
             <th>Kota</th>
+            <th>Tanggal Masuk</th>
             <th>Status</th>
+            <th>Aksi</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -125,34 +134,63 @@ $extraScripts = <<<'HTML'
       const baseUrl = (window.HRIS && window.HRIS.baseUrl) ? window.HRIS.baseUrl : '';
       const endpoint = baseUrl + '/pages/data-karyawan/data.php';
 
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
       function badgeStatus(status) {
         const s = (status || '').toLowerCase();
         let cls = 'bg-slate-100 text-slate-700 border-slate-200';
         if (s === 'aktif') cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
         else if (s === 'kontrak') cls = 'bg-amber-50 text-amber-700 border-amber-200';
         else if (s === 'probation') cls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border ' + cls + '">' + status + '</span>';
+        return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border ' + cls + '">' + esc(status) + '</span>';
       }
 
       const table = $('#employees-table').DataTable({
         processing: true,
         serverSide: true,
+        stateSave: true, // simpan state pencarian, halaman, urutan & kolom saat reload
         ajax: {
           url: endpoint,
           type: 'GET'
         },
         columns: [
           { data: 'id', width: '60px' },
-          { data: 'name' },
+          { data: 'nip' },
+          { data: 'nama' },
           { data: 'email' },
-          { data: 'phone' },
-          { data: 'company' },
-          { data: 'city' },
-          { 
+          { data: 'telepon' },
+          { data: 'perusahaan' },
+          { data: 'departemen' },
+          { data: 'jabatan' },
+          { data: 'kota' },
+          { data: 'tanggal_masuk' },
+          {
             data: 'status',
             render: function (data, type) {
               if (type === 'display') return badgeStatus(data);
               return data;
+            }
+          },
+          {
+            data: 'id',
+            orderable: false,
+            searchable: false,
+            className: 'whitespace-nowrap',
+            render: function (id, type) {
+              if (type !== 'display') return '';
+              const safeId = encodeURIComponent(id);
+              return '<div class="flex items-center gap-1.5">' +
+                '<a href="' + baseUrl + '/pages/data-karyawan/detail.php?id=' + safeId + '" ' +
+                'class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-100" title="Lihat Detail">' +
+                '<i data-lucide="eye" class="w-3.5 h-3.5"></i> Detail</a>' +
+                '<a href="' + baseUrl + '/pages/data-karyawan/edit.php?id=' + safeId + '" ' +
+                'class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-100" title="Edit Karyawan">' +
+                '<i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit</a>' +
+                '</div>';
             }
           }
         ],

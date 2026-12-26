@@ -1,25 +1,14 @@
-﻿<?php
-// index.php - Halaman Login HRIS (PHP Native)
-session_start();
+<?php
+// index.php - Halaman Login HRIS (PHP Native, login via API)
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 $baseUrl = '/sisdm';
 $error = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = trim($_POST['password'] ?? '');
-    // Demo: terima login apa saja yang terisi, lalu arahkan ke dashboard
-    if ($email !== '' && $password !== '') {
-        $_SESSION['user'] = [
-            'name' => 'Admin HR',
-            'role' => 'HRD Daya Medika',
-            'email' => $email,
-        ];
-        header('Location: ' . $baseUrl . '/pages/dashboard/index.php');
-        exit;
-    } else {
-        $error = 'Email dan password wajib diisi.';
-    }
-}
+$authNotice = ($_GET['auth'] ?? '') === 'logout'
+    ? 'Anda telah logout. Sesi dan cookie aplikasi telah dihapus.'
+    : (($_GET['auth'] ?? '') === 'required'
+        ? 'Silakan login terlebih dahulu untuk mengakses aplikasi.'
+        : '');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -67,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .btn-login:active { transform: scale(0.99); }
         .login-footer { margin-top: 18px; text-align: center; font-size: 11px; color: #94a3b8; line-height: 1.6; }
         .error-msg { margin-bottom: 16px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; color: #b91c1c; font-size: 13px; border: 1px solid #fecaca; }
+        .auth-notice { margin-bottom: 16px; padding: 10px 12px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; font-size: 13px; border: 1px solid #bfdbfe; }
         @media (max-width: 1024px) { .brand-container { width: 55%; padding: 36px 40px; } .brand-content h1 { font-size: 30px; } .login-container { width: 45%; padding: 36px 32px; } }
         @media (max-width: 768px) { body { flex-direction: column; overflow-y: auto; height: auto; min-height: 100vh; } .brand-container { width: 100%; padding: 36px 24px; min-height: 340px; flex: none; } .brand-container::before { background-position: center 30%; } .brand-content { margin-top: 40px; margin-bottom: 30px; padding-top: 0; } .brand-content h1 { font-size: 26px; } .brand-content p { font-size: 14px; } .login-container { width: 100%; min-width: unset; flex: 1; padding: 40px 24px; box-shadow: 0 -10px 30px rgba(0,0,0,0.05); border-top-left-radius: 24px; border-top-right-radius: 24px; margin-top: -24px; } }
     </style>
@@ -96,11 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p>Silakan masuk ke akun Anda untuk mengakses <strong>Aplikasi HRIS</strong>.</p>
         </div>
 
-        <?php if ($error): ?>
-            <div class="error-msg"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></div>
+        <?php if ($authNotice): ?>
+            <div class="auth-notice"><?php echo htmlspecialchars($authNotice, ENT_QUOTES, 'UTF-8'); ?></div>
         <?php endif; ?>
 
-        <form action="" method="POST">
+        <div class="error-msg" id="login-error" style="display:none;"></div>
+
+        <form id="login-form" novalidate>
             <div class="form-group">
                 <label for="email">Email</label>
                 <input type="email" id="email" name="email" class="form-control" placeholder="nama@dayamedika.com" required value="<?php echo htmlspecialchars($_POST['email'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
@@ -117,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </button>
                 </div>
             </div>
-            <button type="submit" class="btn-login">Masuk</button>
+            <button type="submit" class="btn-login" id="login-btn">Masuk</button>
         </form>
 
         <div class="login-footer">
@@ -126,6 +118,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
     <script>
+        const BASE_URL = '<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, "UTF-8"); ?>';
+        const loginForm = document.getElementById('login-form');
+        const loginBtn = document.getElementById('login-btn');
+        const loginError = document.getElementById('login-error');
+
+        function showLoginError(message) {
+            loginError.textContent = message;
+            loginError.style.display = 'block';
+        }
+
+        loginForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            loginError.style.display = 'none';
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            if (!email || !password) {
+                showLoginError('Email dan password wajib diisi.');
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.textContent = 'Memproses...';
+
+            try {
+                const response = await fetch(BASE_URL + '/api/auth/login.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const result = await response.json();
+
+                if (!response.ok || !result.ok) {
+                    showLoginError(result.message || 'Login gagal. Silakan coba lagi.');
+                    return;
+                }
+
+                // Bersihkan sisa data login sebelumnya sebelum menyimpan sesi baru
+                Object.keys(localStorage).forEach(function (key) {
+                  if (key.indexOf('hris_') === 0) localStorage.removeItem(key);
+                });
+
+                // Simpan token untuk dipakai JS (popup expiry & request API)
+                localStorage.setItem('hris_token', result.data.token);
+                localStorage.setItem('hris_user', JSON.stringify(result.data.user));
+                localStorage.setItem('hris_expires_at', String(result.data.expires_at));
+
+                window.location.href = BASE_URL + '/pages/dashboard/index.php';
+            } catch (err) {
+                showLoginError('Tidak dapat terhubung ke server. Coba lagi.');
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Masuk';
+            }
+        });
+
         const togglePassword = document.getElementById('togglePassword');
         const passwordInput = document.getElementById('password');
         const eyeIcon = document.getElementById('eyeIcon');

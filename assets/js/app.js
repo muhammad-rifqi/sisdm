@@ -72,13 +72,7 @@ window.closeProfileMenu = function () {
   if (caret) caret.style.transform = '';
 };
 
-window.handleLogout = function () {
-  window.closeProfileMenu();
-  window.showToast('Anda berhasil logout. Mengalihkan ke halaman login...', 'info');
-  setTimeout(() => {
-    window.location.href = (window.HRIS.baseUrl || '') + '/index.php';
-  }, 700);
-};
+// handleLogout didefinisikan di auth-session.js (mencabut sesi server + hapus cookie)
 
 // Global listeners
 document.addEventListener('click', (e) => {

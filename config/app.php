@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Konfigurasi dasar aplikasi HRIS
 $appName = 'Aplikasi HRIS';
 $companyName = 'DAYA Medika';

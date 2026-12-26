@@ -1,5 +1,9 @@
-﻿<?php
+<?php
 // pages/_placeholder.php - reusable placeholder content for modules not fully built yet
+if (!defined('HRIS_PAGE_ALLOWED')) {
+    header('Location: /sisdm/index.php?auth=required');
+    exit;
+}
 $features = $features ?? [];
 ?>
 <div class="space-y-6">

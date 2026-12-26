@@ -1,5 +1,9 @@
-﻿<?php
+<?php
 // layout/nav.php - sidebar navigation
+if (!defined('HRIS_PAGE_ALLOWED')) {
+    header('Location: /sisdm/index.php?auth=required');
+    exit;
+}
 ?>
     <!-- Sidebar Kiri -->
     <aside id="sidebar"

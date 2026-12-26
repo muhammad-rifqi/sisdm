@@ -1,5 +1,9 @@
-﻿<?php
+<?php
 // layout/footer.php - end of main content wrapper + scripts
+if (!defined('HRIS_PAGE_ALLOWED')) {
+    header('Location: /sisdm/index.php?auth=required');
+    exit;
+}
 ?>
       </main>
 
@@ -17,8 +21,13 @@
   <script>
     window.HRIS = window.HRIS || {};
     window.HRIS.baseUrl = <?php echo json_encode($baseUrl); ?>;
+    window.HRIS.authError = <?php echo json_encode($authError); ?>;
+    window.HRIS.authUser = <?php echo json_encode($authUser); ?>;
+    window.HRIS.tokenTtl = 1800;
+    window.HRIS.refreshGrace = 86400;
   </script>
   <script src="<?php echo h($baseUrl); ?>/assets/js/app.js"></script>
+  <script src="<?php echo h($baseUrl); ?>/assets/js/auth-session.js"></script>
   <?php if (!empty($extraScripts)) echo $extraScripts; ?>
   <?php if (!empty($pageScript)): ?>
     <script src="<?php echo h($baseUrl); ?>/assets/js/<?php echo h($pageScript); ?>"></script>

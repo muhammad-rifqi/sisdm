@@ -1,4 +1,8 @@
-﻿<?php
+<?php
+// Akses langsung tanpa login tidak diizinkan
+require_once __DIR__ . '/../../config/auth.php';
+require_page_auth();
+
 $activeSlug = 'riwayat-kehadiran';
 $pageTitle  = 'Riwayat Kehadiran';
 $breadcrumbs = ['Home', 'Absensi', 'Riwayat Kehadiran'];

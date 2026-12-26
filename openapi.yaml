@@ -1,29 +1,796 @@
 openapi: 3.0.0
 info:
-  title: API Klinik
+  title: API Klinik & HRIS (SISDM)
   version: 1.0.0
+  description: |
+    API untuk login, manajemen sesi, dan data karyawan pada aplikasi HRIS Daya Medika.
+
+    **Autentikasi:** token custom `HTKN` (mirip JWT, bukan JWT standar) berformat
+    `base64url(header).base64url(payload).base64url(HMAC-SHA256)` dengan `typ: HTKN`.
+    Payload memuat `iss`, `sub`, `name`, `email`, `role`, `iat`, `exp`, `jti`.
+    Setiap token dicatat di tabel `user_sessions` (berdasarkan `jti` + hash SHA-256)
+    sehingga dapat dicabut saat logout. Masa aktif 30 menit (`ttl: 1800` detik),
+    dengan grace period 24 jam (`refresh_grace: 86400` detik) untuk tombol
+    **"Lanjutkan Sesi"** pada popup saat sesi habis.
+
+    Login juga menetapkan cookie `hris_token` agar halaman PHP dapat memproteksi akses.
+servers:
+  - url: /sisdm
+    description: XAMPP lokal (C:\xampp\htdocs\sisdm)
+
+components:
+  securitySchemes:
+    HtknAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: HTKN
+      description: |
+        Token HTKN dari `POST /api/auth/login.php` atau `POST /api/auth/refresh.php`.
+        Kirim sebagai header `Authorization: Bearer <token>`.
+        Cookie `hris_token` juga diterima sebagai fallback.
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Admin HR
+        email:
+          type: string
+          format: email
+          example: admin@dayamedika.com
+        role:
+          type: string
+          example: HRD Daya Medika
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@dayamedika.com
+        password:
+          type: string
+          format: password
+          example: admin123
+
+    LoginData:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Token HTKN bertanda tangan HMAC-SHA256
+          example: eyJ0eXAiOiJIVEtOIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJzaXNkbS1ocmlzIn0.signature
+        token_type:
+          type: string
+          example: Bearer
+        expires_at:
+          type: integer
+          format: int64
+          description: Unix timestamp saat token berakhir
+          example: 1798294372
+        expires_in:
+          type: integer
+          description: Sisa masa aktif dalam detik (1800 = 30 menit)
+          example: 1800
+        user:
+          $ref: '#/components/schemas/User'
+
+    LoginResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Login berhasil.
+        data:
+          $ref: '#/components/schemas/LoginData'
+
+    MeData:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        expires_at:
+          type: integer
+          format: int64
+          example: 1798294372
+        expires_in:
+          type: integer
+          description: Sisa detik sebelum token habis (0 bila sudah habis)
+          example: 1470
+        token_id:
+          type: string
+          format: uuid
+          description: jti / ID sesi di tabel user_sessions
+
+    MeResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/MeData'
+
+    RefreshResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Sesi berhasil dilanjutkan.
+        data:
+          $ref: '#/components/schemas/LoginData'
+
+    MessageResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Logout berhasil.
+
+    ErrorResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: false
+        error:
+          type: string
+          enum:
+            - validation_error
+            - invalid_credentials
+            - user_inactive
+            - missing_token
+            - invalid_token
+            - token_expired
+            - refresh_window_expired
+            - session_not_found
+            - session_revoked
+            - token_mismatch
+            - method_not_allowed
+            - not_found
+            - duplicate_entry
+            - server_error
+          example: invalid_credentials
+        message:
+          type: string
+          example: Email atau password salah.
+        expired:
+          type: boolean
+          description: True bila kegagalan karena token kedaluwarsa (dapat diperpanjang)
+          example: true
+
+    Karyawan:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nip:
+          type: string
+          example: DM-2022-001
+        nama:
+          type: string
+          example: Andi Pratama
+        email:
+          type: string
+          format: email
+          example: andi.pratama@dayamedika.com
+        telepon:
+          type: string
+          nullable: true
+          example: '0812-3456-7801'
+        jenis_kelamin:
+          type: string
+          enum: [L, P]
+          example: L
+        tempat_lahir:
+          type: string
+          nullable: true
+          example: Manado
+        tanggal_lahir:
+          type: string
+          format: date
+          nullable: true
+          example: '1990-04-12'
+        alamat:
+          type: string
+          nullable: true
+        perusahaan:
+          type: string
+          example: Daya Medika
+        departemen:
+          type: string
+          nullable: true
+          example: HRD
+        jabatan:
+          type: string
+          nullable: true
+          example: Manager HRD
+        kota:
+          type: string
+          nullable: true
+          example: Manado
+        tanggal_masuk:
+          type: string
+          format: date
+          nullable: true
+          example: '2022-01-10'
+        status:
+          type: string
+          enum: [Aktif, Kontrak, Probation, Nonaktif]
+          example: Aktif
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    KaryawanCreateRequest:
+      type: object
+      required: [nama, email]
+      properties:
+        nip:
+          type: string
+          description: Opsional, dibuat otomatis bila kosong
+          example: DM-2026-011
+        nama:
+          type: string
+          example: Budi Santoso
+        email:
+          type: string
+          format: email
+          example: budi.santoso@dayamedika.com
+        telepon:
+          type: string
+          example: '0812-3456-7811'
+        jenis_kelamin:
+          type: string
+          enum: [L, P]
+          default: L
+        tempat_lahir:
+          type: string
+          example: Manado
+        tanggal_lahir:
+          type: string
+          format: date
+          example: '1993-06-15'
+        alamat:
+          type: string
+        perusahaan:
+          type: string
+          default: Daya Medika
+        departemen:
+          type: string
+          example: Keperawatan
+        jabatan:
+          type: string
+          example: Perawat
+        kota:
+          type: string
+          example: Manado
+        tanggal_masuk:
+          type: string
+          format: date
+          example: '2026-01-05'
+        status:
+          type: string
+          enum: [Aktif, Kontrak, Probation, Nonaktif]
+          default: Aktif
+
+    KaryawanListResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        total:
+          type: integer
+          example: 10
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Karyawan'
+
+    KaryawanCreateResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Karyawan berhasil ditambah.
+        data:
+          $ref: '#/components/schemas/Karyawan'
+
+    KaryawanDetailResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Karyawan'
+
+    KaryawanUpdateRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: integer
+          description: ID karyawan yang akan diperbarui (bisa juga dikirim lewat query ?id=)
+          example: 1
+        nip:
+          type: string
+          example: DM-2022-001
+        nama:
+          type: string
+          example: Andi Pratama Update
+        email:
+          type: string
+          format: email
+          example: andi.pratama@dayamedika.com
+        telepon:
+          type: string
+          example: '0812-3456-7801'
+        jenis_kelamin:
+          type: string
+          enum: [L, P]
+        tempat_lahir:
+          type: string
+        tanggal_lahir:
+          type: string
+          format: date
+        alamat:
+          type: string
+        perusahaan:
+          type: string
+        departemen:
+          type: string
+        jabatan:
+          type: string
+        kota:
+          type: string
+        tanggal_masuk:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [Aktif, Kontrak, Probation, Nonaktif]
+
+    KaryawanUpdateResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Data karyawan berhasil diperbarui.
+        data:
+          $ref: '#/components/schemas/Karyawan'
+
+    KaryawanDataTablesResponse:
+      type: object
+      description: Format server-side DataTables bila parameter `draw` dikirim
+      properties:
+        draw:
+          type: integer
+          example: 1
+        recordsTotal:
+          type: integer
+          example: 10
+        recordsFiltered:
+          type: integer
+          example: 4
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Karyawan'
+
 paths:
-  /api/pasien.php:
-    get:
-      summary: Ambil semua pasien
-      responses:
-        '200':
-          description: Berhasil
+  /api/auth/login.php:
     post:
-      summary: Tambah pasien
+      summary: Login user
+      description: |
+        Memverifikasi email & password dengan bcrypt (`password_verify`), membuat token HTKN,
+        menyimpan sesi baru ke `user_sessions`, dan menetapkan cookie `hris_token`.
+      tags: [Auth]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                nama:
-                  type: string
-                  example: Budi
-                umur:
-                  type: integer
-                  example: 30
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Email atau password salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                ok: false
+                error: invalid_credentials
+                message: Email atau password salah.
+        '403':
+          description: Akun tidak aktif (`is_active = 0`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '405':
+          description: Method bukan POST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Email atau password kosong
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Kesalahan koneksi/server database
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/me.php:
+    get:
+      summary: Cek sesi & data user aktif
+      description: |
+        Memverifikasi tanda tangan token, `exp`, dan record sesi di database.
+        Mengembalikan `401 token_expired` bila masa aktif habis agar frontend menampilkan
+        popup **Lanjutkan Sesi / Logout**.
+      tags: [Auth]
+      security:
+        - HtknAuth: []
+      responses:
+        '200':
+          description: Token masih aktif
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          description: Token tidak ada, tidak valid, dicabut, atau habis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                ok: false
+                error: token_expired
+                message: Sesi telah berakhir.
+                expired: true
+
+  /api/auth/refresh.php:
+    post:
+      summary: Lanjutkan sesi (perpanjang token)
+      description: |
+        Dipanggil dari tombol **"Lanjutkan Sesi"** pada popup saat token habis.
+        Boleh memakai token yang sudah expired selama masih dalam grace period 24 jam
+        sejak `exp`. Sesi lama dicabut (`revoked_at`), lalu token baru diterbitkan
+        dan cookie `hris_token` diperbarui.
+      tags: [Auth]
+      security:
+        - HtknAuth: []
+      responses:
+        '200':
+          description: Sesi berhasil diperpanjang, token baru diterbitkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        '401':
+          description: Token tidak valid / sesi dicabut / melewati grace period
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                ok: false
+                error: refresh_window_expired
+                message: Sesi sudah terlalu lama berakhir. Silakan login ulang.
+
+  /api/auth/logout.php:
+    post:
+      summary: Logout & cabut sesi
+      description: |
+        Menandai sesi di `user_sessions` dengan `revoked_at` (berdasarkan `jti`)
+        dan menghapus cookie `hris_token`.
+      tags: [Auth]
+      security:
+        - HtknAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '405':
+          description: Method bukan POST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/karyawan.php:
+    get:
+      summary: Ambil detail atau daftar karyawan
+      description: |
+        Bila `id` diisi → mengembalikan detail satu karyawan (`404` bila tidak ada).
+        Bila `id` kosong → mengembalikan daftar karyawan dari tabel `karyawan` (`sisdm_hris`)
+        dengan filter `q`, `status`, `limit`/`offset`. Bila parameter `draw` (DataTables
+        server-side) dikirim, respons mengikuti format `KaryawanDataTablesResponse`.
+      tags: [Karyawan]
+      security:
+        - HtknAuth: []
+      parameters:
+        - name: id
+          in: query
+          required: false
+          description: ID karyawan untuk mode detail
+          schema:
+            type: integer
+          example: 1
+        - name: draw
+          in: query
+          required: false
+          description: Nomor draw DataTables; bila ada, respons memakai format server-side DataTables
+          schema:
+            type: integer
+          example: 1
+        - name: start
+          in: query
+          required: false
+          description: Offset untuk DataTables server-side
+          schema:
+            type: integer
+            default: 0
+        - name: length
+          in: query
+          required: false
+          description: Jumlah baris untuk DataTables server-side (-1 = semua)
+          schema:
+            type: integer
+            default: 10
+        - name: q
+          in: query
+          required: false
+          description: Kata kunci pencarian (nip, nama, email, telepon, perusahaan, departemen, jabatan, kota)
+          schema:
+            type: string
+          example: Andi
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [Aktif, Kontrak, Probation, Nonaktif]
+          example: Aktif
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 500
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Detail karyawan (bila `id` diisi), daftar karyawan, atau respons DataTables
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/KaryawanDetailResponse'
+                  - $ref: '#/components/schemas/KaryawanListResponse'
+                  - $ref: '#/components/schemas/KaryawanDataTablesResponse'
+        '401':
+          description: Token tidak ada / tidak valid / kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Karyawan dengan ID tersebut tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '405':
+          description: Method bukan GET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      summary: Tambah karyawan
+      description: |
+        Menyimpan data karyawan baru ke tabel `karyawan`. `nip` opsional (dibuat otomatis bila kosong).
+      tags: [Karyawan]
+      security:
+        - HtknAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KaryawanCreateRequest'
       responses:
         '201':
-          description: Pasien ditambah
+          description: Karyawan berhasil ditambah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KaryawanCreateResponse'
+        '401':
+          description: Token tidak ada / tidak valid / kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email atau NIP sudah terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validasi gagal (nama/email wajib, format email, jenis_kelamin, status, tanggal)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '405':
+          description: Method bukan POST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      summary: Ubah data karyawan
+      description: |
+        Memperbarui data karyawan berdasarkan `id` (di body JSON atau query `?id=`).
+        Field selain `id` bersifat opsional; nilai yang tidak dikirim tetap dipertahankan.
+        Dipakai oleh form **Edit Karyawan** (`pages/data-karyawan/edit.php`).
+      tags: [Karyawan]
+      security:
+        - HtknAuth: []
+      parameters:
+        - name: id
+          in: query
+          required: false
+          description: Alternatif pengiriman ID bila tidak ada di body
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KaryawanUpdateRequest'
+      responses:
+        '200':
+          description: Data karyawan berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KaryawanUpdateResponse'
+        '401':
+          description: Token tidak ada / tidak valid / kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Karyawan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email atau NIP sudah dipakai karyawan lain
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '405':
+          description: Method bukan PUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Ubah sebagian data karyawan (alias PUT)
+      description: Perilaku identik dengan `PUT /api/karyawan.php`.
+      tags: [Karyawan]
+      security:
+        - HtknAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KaryawanUpdateRequest'
+      responses:
+        '200':
+          description: Data karyawan berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KaryawanUpdateResponse'
+        '401':
+          description: Token tidak ada / tidak valid / kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Karyawan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email atau NIP sudah dipakai karyawan lain
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '405':
+          description: Method bukan PATCH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

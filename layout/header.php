@@ -1,5 +1,13 @@
-﻿<?php
+<?php
 // layout/header.php - top header + start of main content wrapper
+if (!defined('HRIS_PAGE_ALLOWED')) {
+    header('Location: /sisdm/index.php?auth=required');
+    exit;
+}
+$displayName = $authUser['name'] ?? 'Admin HR';
+$displayRole = $authUser['role'] ?? $companyUnit;
+$initials = strtoupper(substr(trim($displayName), 0, 1) . substr(trim(strrchr(' ' . $displayName, ' ') ?: ''), 0, 1));
+if ($initials === '') $initials = 'AH';
 ?>
     <!-- Konten Utama -->
     <div class="flex-1 min-w-0 flex flex-col">
@@ -46,11 +54,11 @@
               aria-haspopup="true" aria-expanded="false">
               <div
                 class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-navy-900 text-white font-semibold text-sm flex items-center justify-center shadow-sm ring-2 ring-white">
-                AH
+                <?php echo h($initials); ?>
               </div>
               <div class="hidden sm:block leading-tight text-left">
-                <p class="text-sm font-semibold text-slate-800 group-hover:text-blue-700 transition-colors">Admin HR</p>
-                <p class="text-[11px] text-slate-500"><?php echo h($companyUnit); ?></p>
+                <p class="text-sm font-semibold text-slate-800 group-hover:text-blue-700 transition-colors"><?php echo h($displayName); ?></p>
+                <p class="text-[11px] text-slate-500"><?php echo h($displayRole); ?></p>
               </div>
               <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 hidden sm:block group-hover:text-slate-600 transition-transform" id="profile-menu-caret"></i>
             </button>
@@ -59,8 +67,8 @@
             <div id="profile-menu"
               class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-xl border border-slate-200/80 shadow-lg shadow-slate-200/50 py-1.5 z-50 origin-top-right">
               <div class="px-4 py-3 border-b border-slate-100">
-                <p class="text-sm font-semibold text-slate-800">Admin HR</p>
-                <p class="text-xs text-slate-500 mt-0.5"><?php echo h($companyUnit); ?></p>
+                <p class="text-sm font-semibold text-slate-800"><?php echo h($displayName); ?></p>
+                <p class="text-xs text-slate-500 mt-0.5"><?php echo h($authUser['email'] ?? $displayRole); ?></p>
               </div>
               <div class="py-1">
                 <button type="button" onclick="handleLogout()"

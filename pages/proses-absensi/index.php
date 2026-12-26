@@ -1,4 +1,8 @@
-﻿<?php
+<?php
+// Akses langsung tanpa login tidak diizinkan
+require_once __DIR__ . '/../../config/auth.php';
+require_page_auth();
+
 $activeSlug = 'proses-absensi';
 $pageTitle  = 'Proses Absensi';
 $breadcrumbs = ['Home', 'Absensi', 'Proses Absensi'];

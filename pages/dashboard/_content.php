@@ -1,4 +1,8 @@
-﻿<?php
+<?php
+if (!defined('HRIS_PAGE_ALLOWED')) {
+    header('Location: /sisdm/index.php?auth=required');
+    exit;
+}
 $bannerSection = 'Dashboard';
 $bannerTitle   = 'Manajemen Kehadiran & HR';
 $bannerDesc    = 'Halo, Admin HR! Berikut ringkasan kehadiran, data karyawan, dan daftar pengajuan terbaru di Daya Medika.';
