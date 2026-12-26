@@ -5,7 +5,7 @@ $companyName = 'DAYA Medika';
 $companyUnit = 'HRD Daya Medika';
 
 // Sesuaikan jika nama folder proyek berbeda
-$baseUrl = '/hris';
+$baseUrl = '/sisdm';
 
 $menus = [
     [

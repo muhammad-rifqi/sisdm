@@ -1,7 +1,7 @@
 ﻿<?php
 // index.php - Halaman Login HRIS (PHP Native)
 session_start();
-$baseUrl = '/hris';
+$baseUrl = '/sisdm';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
